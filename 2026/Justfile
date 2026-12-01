@@ -1,0 +1,28 @@
+start day:
+    cargo aoc input --day {{day}}
+    sed 's/dayN/day{{day}}/' src/bin/_template.txt > src/bin/day{{day}}.rs
+
+test day:
+    @cargo test --bin day{{day}}
+
+debug day part="--all": 
+    @cargo build --bin day{{day}} --quiet
+    @./target/debug/day{{day}} run {{part}} input/2026/day{{day}}.txt
+
+run day part="--all": 
+    @cargo build --release --bin day{{day}} --quiet
+    @./target/release/day{{day}} run {{part}} input/2026/day{{day}}.txt
+
+render day part="--all":
+    @cargo build --bin day{{day}} --quiet
+    @./target/debug/day{{day}} render {{part}} input/2026/day{{day}}.txt
+
+bench day part="--all" iters="100":
+    @cargo build --release --bin day{{day}} --quiet
+    @./target/release/day{{day}} bench {{part}} input/2026/day{{day}}.txt --warmup 5 --iters {{iters}}
+
+run-and-bench day part="--all" iters="100":
+    @cargo build --release --bin day{{day}} --quiet
+    @./target/release/day{{day}} run {{part}} input/2026/day{{day}}.txt
+    @echo
+    @./target/release/day{{day}} bench {{part}} input/2026/day{{day}}.txt --warmup 5 --iters {{iters}}

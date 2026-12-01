@@ -1,0 +1,27 @@
+aoc::main!(dayN);
+
+#[aoc::register]
+fn part1(input: &str) -> impl Into<String> {
+    let _ = input;
+    "TODO"
+}
+
+#[aoc::register]
+fn part2(input: &str) -> impl Into<String> {
+    let _ = input;
+    "TODO"
+}
+
+aoc::test!(
+    text = "\
+
+", 
+    [part1] => "TODO",
+    [part2] => "TODO"
+);
+
+aoc::test!(
+    file = "input/2026/dayN.txt",
+    [part1] => "TODO",
+    [part2] => "TODO"
+);
