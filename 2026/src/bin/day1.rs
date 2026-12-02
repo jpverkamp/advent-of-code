@@ -172,7 +172,7 @@ fn part1_svg(input: &str) {
     let mut indexed_counts = counts.iter().enumerate().collect::<Vec<_>>();
     indexed_counts.sort_by(|a, b| b.1.cmp(a.1));
 
-    aoc::render_svg_frame!(SVG_WIDTH, SVG_HEIGHT, generate_svg(indexed_counts),);
+    aoc::render_svg!(final_state, generate_svg(indexed_counts),);
 }
 
 #[aoc::register]
