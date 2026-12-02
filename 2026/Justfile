@@ -5,6 +5,10 @@ start day:
 test day:
     @cargo test --bin day{{day}}
 
+in day part="--all":
+    @cargo build --bin day{{day}} --quiet
+    @./target/debug/day{{day}} run {{part}} -
+
 debug day part="--all": 
     @cargo build --bin day{{day}} --quiet
     @./target/debug/day{{day}} run {{part}} input/2026/day{{day}}.txt
