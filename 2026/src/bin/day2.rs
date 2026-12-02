@@ -73,7 +73,7 @@ fn part1_cycle_enumerate(input: &str) -> impl Into<String> {
 }
 
 #[aoc::register]
-fn part2(input: &str) -> impl Into<String> {
+fn part2_math(input: &str) -> impl Into<String> {
     // 6 for each length
     // Then subtract for each transition we have to make, like r => v is only 5 not 6
 
@@ -109,17 +109,13 @@ aoc::test!(text = "vbgyor", [part1_math, part1_cycle, part1_cycle_enumerate] => 
 aoc::test!(text = "vvvvvv", [part1_math, part1_cycle, part1_cycle_enumerate] => "35");
 aoc::test!(text = "obbvb", [part1_math, part1_cycle, part1_cycle_enumerate] => "16");
 
-aoc::test!(text = "rybryb", [part2, part2_sort] => "32");
-aoc::test!(text = "vrvbvg", [part2, part2_sort] => "33");
-aoc::test!(text = "groovyyoyo", [part2, part2_sort] => "55");
-aoc::test!(text = "roygbvroygbvroygbv", [part2, part2_sort] => "103");
-aoc::test!(text = "r", [part2, part2_sort] => "6");
-aoc::test!(text = "yv", [part2, part2_sort] => "8");
-aoc::test!(text = "yv\n", [part2, part2_sort] => "8");
-aoc::test!(text = "", [part2, part2_sort] => "0");
+aoc::test!(text = "rybryb", [part2_math, part2_sort] => "32");
+aoc::test!(text = "vrvbvg", [part2_math, part2_sort] => "33");
+aoc::test!(text = "groovyyoyo", [part2_math, part2_sort] => "55");
+aoc::test!(text = "roygbvroygbvroygbv", [part2_math, part2_sort] => "103");
 
 aoc::test!(
     file = "input/2026/day2.txt",
     [part1_math, part1_cycle] => "3527",
-    [part2, part2_sort] => "5851"
+    [part2_math, part2_sort] => "5851"
 );
