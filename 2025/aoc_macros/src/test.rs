@@ -126,7 +126,7 @@ pub fn test_impl(input: TokenStream) -> TokenStream {
                 .iter()
                 .map(move |solution_expr| {
                     let name_str = crate::expr_to_string(solution_expr);
-                    let test_name = quote::format_ident!("test_{}_{}", source_tag_str, name_str);
+                    let test_name = quote::format_ident!("test_{}_{}", name_str, source_tag_str);
                     let name_lit = name_str.clone();
                     let expected_lit = expected.clone();
                     let input_binding_clone = input_binding_outer.clone();
