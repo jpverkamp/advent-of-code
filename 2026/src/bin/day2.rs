@@ -78,17 +78,31 @@ fn part1_render(input: &str) {
     const HEIGHT: usize = 360;
 
     const COLORS: [(u8, u8, u8); 6] = [
-        (255, 92, 92), (255, 159, 72), (255, 221, 78),
-        (82, 222, 133), (89, 160, 255), (190, 130, 255),
+        (255, 92, 92),
+        (255, 159, 72),
+        (255, 221, 78),
+        (82, 222, 133),
+        (89, 160, 255),
+        (190, 130, 255),
     ];
     const DIGITS: [[u8; 5]; 10] = [
-        [7, 5, 5, 5, 7], [2, 6, 2, 2, 7], [7, 1, 7, 4, 7],
-        [7, 1, 7, 1, 7], [5, 5, 7, 1, 1], [7, 4, 7, 1, 7],
-        [7, 4, 7, 5, 7], [7, 1, 1, 1, 1], [7, 5, 7, 5, 7],
+        [7, 5, 5, 5, 7],
+        [2, 6, 2, 2, 7],
+        [7, 1, 7, 4, 7],
+        [7, 1, 7, 1, 7],
+        [5, 5, 7, 1, 1],
+        [7, 4, 7, 1, 7],
+        [7, 4, 7, 5, 7],
+        [7, 1, 1, 1, 1],
+        [7, 5, 7, 5, 7],
         [7, 5, 7, 1, 7],
     ];
 
-    fn frame(input: &[usize], target: usize, distance: usize) -> impl Fn(usize, usize) -> (u8, u8, u8) + '_ {
+    fn frame(
+        input: &[usize],
+        target: usize,
+        distance: usize,
+    ) -> impl Fn(usize, usize) -> (u8, u8, u8) + '_ {
         let digits = distance.to_string().into_bytes();
         let page = target.min(input.len().saturating_sub(1)) / 1000;
         move |x, y| {
@@ -100,7 +114,9 @@ fn part1_render(input: &str) {
                 let offset = x - digits_start;
                 if let Some(&digit) = digits.get(offset / 12) {
                     let column = (offset % 12) / 3;
-                    if column < 3 && DIGITS[(digit - b'0') as usize][(y - 5) / 3] & (4 >> column) != 0 {
+                    if column < 3
+                        && DIGITS[(digit - b'0') as usize][(y - 5) / 3] & (4 >> column) != 0
+                    {
                         return light;
                     }
                 }
@@ -112,17 +128,16 @@ fn part1_render(input: &str) {
                 let position = page * 1000 + row * 50 + column;
                 let local_x = (x - 20) % 12;
                 let local_y = (y - 30) % 12;
-                if local_x < 10 && local_y < 10 {
-                    if let Some(&color) = input.get(position) {
+                if local_x < 10 && local_y < 10
+                    && let Some(&color) = input.get(position) {
                         if position == target {
-                            if local_x < 2 || local_x >= 8 || local_y < 2 || local_y >= 8 {
+                            if !(2..8).contains(&local_x) || !(2..8).contains(&local_y) {
                                 return light;
                             }
                             return COLORS[color];
                         }
                         return COLORS[color];
                     }
-                }
             }
 
             if (290..342).contains(&y) {
@@ -131,7 +146,7 @@ fn part1_render(input: &str) {
                 if local_x < 52 {
                     let color = (distance as isize + slot as isize - 5).rem_euclid(6) as usize;
                     if slot == 5 {
-                        if local_x < 3 || local_x >= 49 || y < 293 || y >= 339 {
+                        if !(3..49).contains(&local_x) || !(293..339).contains(&y) {
                             return light;
                         }
                         return COLORS[color];
@@ -144,7 +159,11 @@ fn part1_render(input: &str) {
         }
     }
 
-    let input: Vec<usize> = input.chars().take_while(|&c| c != '\n').map(index).collect();
+    let input: Vec<usize> = input
+        .chars()
+        .take_while(|&c| c != '\n')
+        .map(index)
+        .collect();
     let mut current = 0;
     let mut distance = 0;
 
@@ -159,7 +178,12 @@ fn part1_render(input: &str) {
             }
         }
     }
-    aoc::render_frame!(WIDTH, HEIGHT, frame(&input, input.len(), distance), force = true);
+    aoc::render_frame!(
+        WIDTH,
+        HEIGHT,
+        frame(&input, input.len(), distance),
+        force = true
+    );
     aoc::render_image!(frame, WIDTH, HEIGHT, frame(&input, input.len(), distance));
 }
 
