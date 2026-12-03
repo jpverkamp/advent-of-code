@@ -33,9 +33,11 @@ pub fn render_image_impl(input: TokenStream) -> TokenStream {
                 }
             }
 
-            let filename = format!("aoc2025_{}_{}_render.png", crate::__aoc::DAY, stringify!(#name_expr));
+            let current_dir = std::env::current_dir().expect("failed to get current directory");
+            let folder_name = current_dir.file_name().expect("current directory has no folder name").to_string_lossy();
+            let filename = current_dir.join(format!("aoc{}_{}_{}_render.png", folder_name, crate::__aoc::DAY, stringify!(#name_expr)));
             img.save(&filename).expect("failed to save image");
-            println!("Rendered {}", filename);
+            println!("Rendered {}", filename.display());
         }
     };
 
@@ -60,9 +62,11 @@ pub fn render_svg_impl(input: TokenStream) -> TokenStream {
         {
             let mut svg_data = #closure_expr.to_string();
             
-            let filename = format!("aoc2025_{}_{}_render.svg", crate::__aoc::DAY, stringify!(#name_expr));
+            let current_dir = std::env::current_dir().expect("failed to get current directory");
+            let folder_name = current_dir.file_name().expect("current directory has no folder name").to_string_lossy();
+            let filename = current_dir.join(format!("aoc{}_{}_{}_render.svg", folder_name, crate::__aoc::DAY, stringify!(#name_expr)));
             std::fs::write(&filename, svg_data).expect("failed to save SVG image");
-            println!("Rendered {}", filename);
+            println!("Rendered {}", filename.display());
         }
     };
 

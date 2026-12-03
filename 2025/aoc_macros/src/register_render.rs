@@ -8,17 +8,18 @@ pub fn register_render_impl(attr: TokenStream, item: TokenStream) -> TokenStream
     let parser = syn::punctuated::Punctuated::<Expr, syn::Token![,]>::parse_terminated;
     let args = parser
         .parse(attr.into())
-        .expect("expected #[aoc::register_render(scale=N, fps=F, sample=S)] (all parameters optional)");
+        .expect("expected #[aoc::register_render(scale=N, fps=F, sample=S, speed_up_delay=N)] (all parameters optional)");
 
     // Parse optional parameters by name
     let mut scale_lit = syn::LitInt::new("1", proc_macro2::Span::call_site());
     let mut fps_lit = syn::LitInt::new("30", proc_macro2::Span::call_site());
     let mut sample_lit = syn::LitInt::new("1", proc_macro2::Span::call_site());
+    let mut speed_up_delay_lit = syn::LitInt::new("0", proc_macro2::Span::call_site());
 
     for arg in args.iter() {
         match arg {
             Expr::Assign(syn::ExprAssign { left, right, .. }) => {
-                // Named parameter: "scale = 4", "fps = 30", "sample = 100"
+                // Named parameters: "scale = 4", "fps = 30", "sample = 100", "speed_up_delay = 50"
                 if let Expr::Path(path) = left.as_ref() {
                     let param_name = path.path.get_ident().map(|i| i.to_string());
                     if let Expr::Lit(syn::ExprLit {
@@ -30,6 +31,7 @@ pub fn register_render_impl(attr: TokenStream, item: TokenStream) -> TokenStream
                             Some("scale") => scale_lit = lit_int.clone(),
                             Some("fps") => fps_lit = lit_int.clone(),
                             Some("sample") => sample_lit = lit_int.clone(),
+                            Some("speed_up_delay") => speed_up_delay_lit = lit_int.clone(),
                             _ => {}
                         }
                     }
@@ -56,7 +58,23 @@ pub fn register_render_impl(attr: TokenStream, item: TokenStream) -> TokenStream
 
     
     let render_sample_code = if sample_lit.base10_parse::<usize>().unwrap() > 1 {
-        quote! { current % __AOC_RENDER_SAMPLE == 0 }
+        quote! {
+            let next_frame = __AOC_RENDER_NEXT_FRAME.get();
+            if current >= next_frame {
+                let interval = __AOC_RENDER_SAMPLE_INTERVAL.get();
+                let captured_frames = __AOC_RENDER_FRAMES.with(|frames| frames.borrow().len());
+                let next_interval = if captured_frames.saturating_add(1) >= __AOC_RENDER_SPEED_UP_DELAY {
+                    interval.saturating_add(1)
+                } else {
+                    interval
+                };
+                __AOC_RENDER_SAMPLE_INTERVAL.set(next_interval);
+                __AOC_RENDER_NEXT_FRAME.set(current.saturating_add(next_interval));
+                true
+            } else {
+                false
+            }
+        }
     } else {
         quote! { true } 
     };
@@ -66,10 +84,13 @@ pub fn register_render_impl(attr: TokenStream, item: TokenStream) -> TokenStream
             use super::*;
 
             pub const __AOC_RENDER_SAMPLE: usize = #sample_lit;
+            pub const __AOC_RENDER_SPEED_UP_DELAY: usize = #speed_up_delay_lit;
 
             thread_local! {
                 static __AOC_RENDER_FRAMES: std::cell::RefCell<Vec<::image::RgbImage>> = std::cell::RefCell::new(Vec::new());
                 static __AOC_RENDER_FRAME_COUNTER: std::cell::Cell<usize> = std::cell::Cell::new(0);
+                static __AOC_RENDER_NEXT_FRAME: std::cell::Cell<usize> = std::cell::Cell::new(0);
+                static __AOC_RENDER_SAMPLE_INTERVAL: std::cell::Cell<usize> = std::cell::Cell::new(__AOC_RENDER_SAMPLE);
             }
 
             #[allow(non_snake_case)]
@@ -126,7 +147,9 @@ pub fn register_render_impl(attr: TokenStream, item: TokenStream) -> TokenStream
                 }
 
                 // Use ffmpeg to create video from frames with scaling
-                let output_path = format!("{}_{}_{}.mp4", std::env::current_dir().unwrap().display(), crate::__aoc::DAY, stringify!(#fn_name));
+                let current_dir = std::env::current_dir().expect("failed to get current directory");
+                let folder_name = current_dir.file_name().expect("current directory has no folder name").to_string_lossy();
+                let output_path = current_dir.join(format!("aoc{}_{}_{}.mp4", folder_name, crate::__aoc::DAY, stringify!(#fn_name)));
                 let frame_pattern = temp_dir.join("frame_%04d.png").to_string_lossy().to_string();
                 let fps_str = format!("{}", #fps_lit);
                 let scale_filter = format!("scale={}:{}", orig_width * scale, orig_height * scale);
@@ -155,7 +178,7 @@ pub fn register_render_impl(attr: TokenStream, item: TokenStream) -> TokenStream
                     log::error!("ffmpeg error: {}", String::from_utf8_lossy(&output.stderr));
                 } else {
                     log::info!("ffmpeg succeeded");
-                    println!("Rendered {}", output_path);
+                    println!("Rendered {}", output_path.display());
                 }
 
                 // Clean up temp frames
