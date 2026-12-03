@@ -128,16 +128,18 @@ fn part1_render(input: &str) {
                 let position = page * 1000 + row * 50 + column;
                 let local_x = (x - 20) % 12;
                 let local_y = (y - 30) % 12;
-                if local_x < 10 && local_y < 10
-                    && let Some(&color) = input.get(position) {
-                        if position == target {
-                            if !(2..8).contains(&local_x) || !(2..8).contains(&local_y) {
-                                return light;
-                            }
-                            return COLORS[color];
+                if local_x < 10
+                    && local_y < 10
+                    && let Some(&color) = input.get(position)
+                {
+                    if position == target {
+                        if !(2..8).contains(&local_x) || !(2..8).contains(&local_y) {
+                            return light;
                         }
                         return COLORS[color];
                     }
+                    return COLORS[color];
+                }
             }
 
             if (290..342).contains(&y) {

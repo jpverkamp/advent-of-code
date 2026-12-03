@@ -118,6 +118,7 @@ dependencies = [
  "image",
  "itertools 0.15.0",
  "log",
+ "rand",
  "tracing",
  "tracing-subscriber",
 ]
