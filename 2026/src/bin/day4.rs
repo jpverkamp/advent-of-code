@@ -72,6 +72,8 @@ fn part2_skip(input: &str) -> impl Into<String> {
         .copied()
         .collect();
 
+    // Slight optimization to only compare each pair of chunks once
+    // Rather than twice with chunk1 vs chunk2 being the 'first' chunk
     'length_loop: for length in 1.. {
         for (i, chunk1) in barcode.chunks(length).enumerate() {
             for chunk2 in barcode.chunks(length).skip(i) {
