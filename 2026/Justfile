@@ -18,8 +18,8 @@ run day part="--all":
     @./target/release/day{{day}} run {{part}} input/2026/day{{day}}.txt
 
 render day part="--all":
-    @cargo build --bin day{{day}} --quiet
-    @./target/debug/day{{day}} render {{part}} input/2026/day{{day}}.txt
+    @cargo build --release --bin day{{day}} --quiet
+    @./target/release/day{{day}} render {{part}} input/2026/day{{day}}.txt
 
 bench day part="--all" iters="100":
     @cargo build --release --bin day{{day}} --quiet

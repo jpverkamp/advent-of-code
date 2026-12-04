@@ -60,16 +60,13 @@ pub fn register_render_impl(attr: TokenStream, item: TokenStream) -> TokenStream
     let render_sample_code = if sample_lit.base10_parse::<usize>().unwrap() > 1 {
         quote! {
             let next_frame = __AOC_RENDER_NEXT_FRAME.get();
-            if current >= next_frame {
+            let captured_frames = __AOC_RENDER_FRAMES.with(|frames| frames.borrow().len());
+            if captured_frames < __AOC_RENDER_SPEED_UP_DELAY || current >= next_frame {
                 let interval = __AOC_RENDER_SAMPLE_INTERVAL.get();
-                let captured_frames = __AOC_RENDER_FRAMES.with(|frames| frames.borrow().len());
-                let next_interval = if captured_frames.saturating_add(1) >= __AOC_RENDER_SPEED_UP_DELAY {
-                    interval.saturating_add(1)
-                } else {
-                    interval
-                };
-                __AOC_RENDER_SAMPLE_INTERVAL.set(next_interval);
-                __AOC_RENDER_NEXT_FRAME.set(current.saturating_add(next_interval));
+                if captured_frames >= __AOC_RENDER_SPEED_UP_DELAY {
+                    __AOC_RENDER_NEXT_FRAME.set(current.saturating_add(interval));
+                    __AOC_RENDER_SAMPLE_INTERVAL.set(interval.saturating_add(1));
+                }
                 true
             } else {
                 false
