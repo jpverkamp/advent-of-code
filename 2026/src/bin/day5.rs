@@ -109,6 +109,45 @@ fn part1_expand(input: &str) -> impl Into<String> {
 }
 
 #[aoc::register]
+fn part2_hash(input: &str) -> impl Into<String> {
+    let buttons: Vec<Button> = input
+        .split_ascii_whitespace()
+        .map(|b| {
+            b.strip_prefix('[')
+                .unwrap()
+                .strip_suffix(']')
+                .unwrap()
+                .into()
+        })
+        .collect();
+
+    let mut values = fxhash::FxHashSet::default();
+    values.insert(0);
+
+    loop {
+        let mut changed = false;
+
+        for b in buttons.iter() {
+            let mut new_values = fxhash::FxHashSet::default();
+            for i in values.iter() {
+                let r = b.apply(*i);
+                if r < 10000 && !values.contains(&r) {
+                    new_values.insert(r);
+                    changed = true;
+                }
+            }
+            values.extend(new_values.iter());
+        }
+
+        if !changed {
+            break;
+        }
+    }
+
+    values.iter().sum::<usize>().to_string()
+}
+
+#[aoc::register]
 fn part2(input: &str) -> impl Into<String> {
     let buttons: Vec<Button> = input
         .split_ascii_whitespace()
