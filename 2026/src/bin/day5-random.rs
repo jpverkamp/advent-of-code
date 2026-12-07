@@ -42,10 +42,10 @@ impl std::fmt::Display for Button {
 fn main() {
     let mut count = 9;
 
-    let args = std::env::args();
+    let mut args = std::env::args();
     if args.len() == 2 {
         count = args
-            .last()
+            .next_back()
             .unwrap()
             .parse()
             .expect("arg should be a number");
