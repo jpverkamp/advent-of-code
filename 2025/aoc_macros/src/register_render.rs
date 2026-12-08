@@ -8,13 +8,14 @@ pub fn register_render_impl(attr: TokenStream, item: TokenStream) -> TokenStream
     let parser = syn::punctuated::Punctuated::<Expr, syn::Token![,]>::parse_terminated;
     let args = parser
         .parse(attr.into())
-        .expect("expected #[aoc::register_render(scale=N, fps=F, sample=S, speed_up_delay=N)] (all parameters optional)");
+        .expect("expected #[aoc::register_render(scale=N, fps=F, sample=S, speed_up=true, speed_up_delay=N)] (all parameters optional)");
 
     // Parse optional parameters by name
     let mut scale_lit = syn::LitInt::new("1", proc_macro2::Span::call_site());
     let mut fps_lit = syn::LitInt::new("30", proc_macro2::Span::call_site());
     let mut sample_lit = syn::LitInt::new("1", proc_macro2::Span::call_site());
     let mut speed_up_delay_lit = syn::LitInt::new("0", proc_macro2::Span::call_site());
+    let mut speed_up = false;
 
     for arg in args.iter() {
         match arg {
@@ -22,6 +23,13 @@ pub fn register_render_impl(attr: TokenStream, item: TokenStream) -> TokenStream
                 // Named parameters: "scale = 4", "fps = 30", "sample = 100", "speed_up_delay = 50"
                 if let Expr::Path(path) = left.as_ref() {
                     let param_name = path.path.get_ident().map(|i| i.to_string());
+                    if param_name.as_deref() == Some("speed_up") {
+                        if let Expr::Lit(syn::ExprLit { lit: syn::Lit::Bool(value), .. }) = right.as_ref() {
+                            speed_up = value.value;
+                        } else {
+                            panic!("speed_up must be a boolean literal");
+                        }
+                    }
                     if let Expr::Lit(syn::ExprLit {
                         lit: syn::Lit::Int(lit_int),
                         ..
@@ -57,7 +65,7 @@ pub fn register_render_impl(attr: TokenStream, item: TokenStream) -> TokenStream
     let name_lit = name_str;
 
     
-    let render_sample_code = if sample_lit.base10_parse::<usize>().unwrap() > 1 {
+    let render_sample_code = if speed_up || sample_lit.base10_parse::<usize>().unwrap() > 1 {
         quote! {
             let next_frame = __AOC_RENDER_NEXT_FRAME.get();
             let captured_frames = __AOC_RENDER_FRAMES.with(|frames| frames.borrow().len());
