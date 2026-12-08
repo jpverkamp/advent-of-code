@@ -136,596 +136,92 @@ fn part1_direct(input: &str) -> impl Into<String> {
     format!("{x},{y}")
 }
 
-#[allow(unused)]
-// #[aoc::register]
-fn part2_direct(input: &str) -> impl Into<String> {
-    let mut rules: FxHashSet<Rule> = input.lines().map(Rule::from).collect();
-
-    // Add inverse From rules
-    let mut new_rules = vec![];
-    for rule in rules.iter() {
-        if let Rule::From {
-            target,
-            dx,
-            dy,
-            other,
-        } = rule
-        {
-            new_rules.push(Rule::From {
-                target: other.clone(),
-                dx: -dx,
-                dy: -dy,
-                other: target.clone(),
-            });
-        }
-    }
-    rules.extend(new_rules);
-
-    // Add reversed Between rules
-    // Helps generate the next set
-    let mut new_rules = vec![];
-    for rule in rules.iter() {
-        if let Rule::Between {
-            target,
-            other1,
-            other2,
-        } = rule
-        {
-            new_rules.push(Rule::Between {
-                target: target.clone(),
-                other1: other2.clone(),
-                other2: other1.clone(),
-            });
-        }
-    }
-    rules.extend(new_rules);
-
-    // If we have B A C D E with B A C between and C D E between
-    // Then we can add A C D and B C E between
-    // TODO: This is not correct because it's not guaranteeing that they are both linear with only 1 point overlapping
-    for _ in 0..4 {
-        let mut new_rules = vec![];
-        for rule1 in rules.iter() {
-            for rule2 in rules.iter() {
-                if let Rule::Between {
-                    target: a,
-                    other1: b,
-                    other2: c1,
-                } = rule1
-                    && let Rule::Between {
-                        target: d,
-                        other1: c2,
-                        other2: e,
-                    } = rule2
-                    && c1 == c2
-                {
-                    // Inner (A C D)
-                    new_rules.push(Rule::Between {
-                        target: c1.clone(),
-                        other1: a.clone(),
-                        other2: d.clone(),
-                    });
-
-                    new_rules.push(Rule::Between {
-                        target: c1.clone(),
-                        other1: d.clone(),
-                        other2: a.clone(),
-                    });
-
-                    // Outer (B C E)
-                    new_rules.push(Rule::Between {
-                        target: c1.clone(),
-                        other1: b.clone(),
-                        other2: e.clone(),
-                    });
-
-                    new_rules.push(Rule::Between {
-                        target: c1.clone(),
-                        other1: e.clone(),
-                        other2: b.clone(),
-                    });
-                }
-            }
-        }
-        rules.extend(new_rules);
-        println!("{}", rules.len());
-    }
-
-    let location_count = rules
-        .iter()
-        .flat_map(|rule| match rule {
-            Rule::At { target, .. } => vec![target],
-            Rule::Between {
-                target,
-                other1,
-                other2,
-            } => vec![target, other1, other2],
-            Rule::From { target, other, .. } => vec![target, other],
-        })
-        .unique()
-        .count();
-
-    let mut locations: FxHashMap<String, (isize, isize)> = FxHashMap::default();
-    let target = String::from("X");
-
-    loop {
-        let mut changed = false;
-        log::debug!("known location: {} of {}", locations.len(), location_count);
-
-        let mut new_rules = vec![];
-        for rule in rules.iter() {
-            // Apply all currently known rules
-            match rule {
-                Rule::At { target, x, y } => {
-                    if !locations.contains_key(target) {
-                        locations.insert(target.clone(), (*x, *y));
-                        log::debug!(
-                            "- [{}/{}] applied {rule:?}",
-                            locations.len(),
-                            location_count
-                        );
-                        changed = true;
-                    }
-                }
-                Rule::Between {
-                    target,
-                    other1,
-                    other2,
-                } => {
-                    if !locations.contains_key(target)
-                        && let Some((other1_x, other1_y)) = locations.get(other1)
-                        && let Some((other2_x, other2_y)) = locations.get(other2)
-                    {
-                        locations.insert(
-                            target.clone(),
-                            ((*other1_x + *other2_x) / 2, (*other1_y + *other2_y) / 2),
-                        );
-                        log::debug!(
-                            "- [{}/{}] applied {rule:?}",
-                            locations.len(),
-                            location_count
-                        );
-                        changed = true;
-                    }
-                }
-                Rule::From {
-                    target,
-                    dx,
-                    dy,
-                    other,
-                } => {
-                    if !locations.contains_key(target)
-                        && let Some((other_x, other_y)) = locations.get(other)
-                    {
-                        locations.insert(target.clone(), (*other_x + *dx, *other_y + *dy));
-                        log::debug!(
-                            "- [{}/{}] applied {rule:?}",
-                            locations.len(),
-                            location_count
-                        );
-                        changed = true;
-                    }
-                }
-            }
-
-            // Add From rules based on Between rules
-            for rule in rules.iter() {
-                if let Rule::Between {
-                    target,
-                    other1,
-                    other2,
-                } = rule
-                {
-                    if let Some((tx, ty)) = locations.get(target)
-                        && let Some((ox, oy)) = locations.get(other1)
-                    {
-                        new_rules.push(Rule::From {
-                            target: other2.clone(),
-                            dx: tx - ox,
-                            dy: ty - oy,
-                            other: target.clone(),
-                        })
-                    }
-
-                    if let Some((tx, ty)) = locations.get(target)
-                        && let Some((ox, oy)) = locations.get(other2)
-                    {
-                        new_rules.push(Rule::From {
-                            target: other1.clone(),
-                            dx: tx - ox,
-                            dy: ty - oy,
-                            other: target.clone(),
-                        })
-                    }
-                }
-            }
-        }
-
-        let old_len = rules.len();
-        rules.extend(new_rules);
-        if rules.len() != old_len {
-            changed = true;
-        }
-
-        if locations.contains_key(&target) || !changed {
-            break;
-        }
-    }
-
-    let (x, y) = locations
-        .get(&target)
-        .expect("nothing changed, but couldn't find target");
-    format!("{x},{y}")
-}
-
-#[allow(unused)]
-// #[aoc::register]
-fn part2_direct_ids(input: &str) -> impl Into<String> {
-    let rules: FxHashSet<Rule> = input.lines().map(Rule::from).collect();
-
-    // Generate a map of String -> id
-    let ids: FxHashMap<&String, usize> = rules
-        .iter()
-        .flat_map(|rule| match rule {
-            Rule::At { target, .. } => vec![target],
-            Rule::Between {
-                target,
-                other1,
-                other2,
-            } => vec![target, other1, other2],
-            Rule::From { target, other, .. } => vec![target, other],
-        })
-        .unique()
-        .sorted()
-        .enumerate()
-        .map(|(k, v)| (v, k))
-        .collect();
-
-    let target_id = ids[&String::from("X")];
-
-    // Apply all At rules once starting our location map of id -> location
-    let mut locations: FxHashMap<usize, (isize, isize)> = FxHashMap::default();
-    for rule in rules.iter() {
-        if let Rule::At { target, x, y } = rule {
-            locations.insert(ids[&target], (*x, *y));
-        }
-    }
-    log::debug!("{} locations known after At rules", locations.len());
-
-    // Generate a map of From rules of id -> id, delta
-    let mut from_rules: FxHashMap<(usize, usize), (isize, isize)> = FxHashMap::default();
-    for rule in rules.iter() {
-        if let Rule::From {
-            target,
-            dx,
-            dy,
-            other,
-        } = rule
-        {
-            let target_id = ids[&target];
-            let other_id = ids[&other];
-
-            from_rules.insert((other_id, target_id), (*dx, *dy));
-            from_rules.insert((target_id, other_id), (-*dx, -*dy));
-        }
-    }
-    log::debug!("stored {} from rules", from_rules.len());
-
-    // Generate a map of Between rules of (id, id) -> id
-    // The key should always have the lower id first
-    let mut between_rules: FxHashSet<(usize, usize, usize)> = FxHashSet::default();
-    for rule in rules.iter() {
-        if let Rule::Between {
-            target,
-            other1,
-            other2,
-        } = rule
-        {
-            let target_id = ids[&target];
-            let other_id1 = ids[&other1];
-            let other_id2 = ids[&other2];
-
-            between_rules.insert((other_id1, target_id, other_id2));
-            between_rules.insert((other_id2, target_id, other_id1));
-        }
-    }
-    log::debug!("stored {} between rules", between_rules.len());
-
-    // // Expand the between rules
-    // loop {
-    //     let previous_length = between_rules.len();
-
-    //     let mut new_rules = FxHashSet::default();
-
-    //     // For a sequence of A B C D E
-    //     // If we know A B C, B C D, and C D E we can imply A C E
-    //     for (a1, b1, c1) in between_rules.iter() {
-    //         for (b2, c2, d2) in between_rules.iter() {
-    //             for (c3, d3, e3) in between_rules.iter() {
-    //                 if c1 == c2 && c2 == c3 && b1 == b2 && d2 == d3 {
-    //                     new_rules.insert((*a1, *c1, *e3));
-    //                     new_rules.insert((*e3, *c1, *a1));
-    //                 }
-    //             }
-    //         }
-    //     }
-
-    //     // If we know A B C, B C D, and A C E we can imply C D E
-    //     for (a1, b1, c1) in between_rules.iter() {
-    //         for (b2, c2, d2) in between_rules.iter() {
-    //             for (a3, c3, e3) in between_rules.iter() {
-    //                 if c1 == c2 && c2 == c3 && b1 == b2 && a1 == a3 {
-    //                     new_rules.insert((*c1, *d2, *e3));
-    //                     new_rules.insert((*e3, *d2, *c1));
-    //                 }
-    //             }
-    //         }
-    //     }
-
-    //     between_rules.extend(new_rules);
-
-    //     if previous_length == between_rules.len() {
-    //         break;
-    //     } else {
-    //         log::debug!("extended between rules to {} rules", between_rules.len());
-    //     }
-    // }
-
-    // Apply rules until we settle or find the target
-    loop {
-        let starting_location_count = locations.len();
-        let starting_from_rules_count = from_rules.len();
-
-        log::debug!(
-            "iterating; {} of {} locations known; {} from_rules",
-            starting_location_count,
-            ids.len(),
-            starting_from_rules_count,
-        );
-
-        // Apply any between rules where we know 2 of 3
-        for (a, c, b) in between_rules.iter() {
-            if locations.contains_key(a) && locations.contains_key(b) {
-                let (ax, ay) = locations[a];
-                let (bx, by) = locations[b];
-
-                locations.insert(*c, ((ax + bx) / 2, (ay + by) / 2));
-            }
-
-            if locations.contains_key(a) && locations.contains_key(c) {
-                let (ax, ay) = locations[a];
-                let (cx, cy) = locations[c];
-
-                locations.insert(*b, (cx + cx - ax, cy + cy - ay));
-            }
-
-            if locations.contains_key(b) && locations.contains_key(c) {
-                let (bx, by) = locations[b];
-                let (cx, cy) = locations[c];
-
-                locations.insert(*a, (cx + cx - bx, cy + cy - by));
-            }
-        }
-
-        // Apply any from rules where we know either one
-        for ((a, b), (dx, dy)) in from_rules.iter() {
-            if locations.contains_key(a) {
-                let (ax, ay) = locations[a];
-                locations.insert(*b, (ax + dx, ay + dy));
-            }
-
-            if locations.contains_key(b) {
-                let (bx, by) = locations[b];
-                locations.insert(*a, (bx - dx, by - dy));
-            }
-        }
-
-        // Generate an offset from any two known points in a between rule.
-        for (ba, bb, bc) in between_rules.iter() {
-            if let Some((bax, bay)) = locations.get(ba)
-                && let Some((bbx, bby)) = locations.get(bb)
-            {
-                let dx = bbx - bax;
-                let dy = bby - bay;
-
-                from_rules.insert((*bb, *bc), (dx, dy));
-                from_rules.insert((*bc, *bb), (-dx, -dy));
-            }
-
-            if let Some((bbx, bby)) = locations.get(bb)
-                && let Some((bcx, bcy)) = locations.get(bc)
-            {
-                let dx = bbx - bcx;
-                let dy = bby - bcy;
-
-                from_rules.insert((*bb, *ba), (dx, dy));
-                from_rules.insert((*ba, *bb), (-dx, -dy));
-            }
-
-            if let Some((bax, bay)) = locations.get(ba)
-                && let Some((bcx, bcy)) = locations.get(bc)
-            {
-                let dx = bcx - bax;
-                let dy = bcy - bay;
-                if dx % 2 == 0 && dy % 2 == 0 {
-                    from_rules.insert((*ba, *bb), (dx / 2, dy / 2));
-                }
-            }
-        }
-
-        // If we have A B C D with between rules A B C and B C D
-        for (_b1a, b1b, b1c) in between_rules.iter() {
-            for (b2b, b2c, _b2d) in between_rules.iter() {
-                if b1b != b2b || b1c != b2c {
-                    continue;
-                }
-
-                panic!();
-            }
-        }
-
-        // We found our target!
-        if locations.contains_key(&target_id) {
-            break;
-        }
-
-        // If we didn't change anything, the simulation is stable (and we didn't solve it)
-        if locations.len() == starting_location_count
-            && from_rules.len() == starting_from_rules_count
-        {
-            break;
-        }
-    }
-
-    let (x, y) = locations.get(&target_id).expect("couldn't find target");
-    format!("{x},{y}")
-}
-
 // An equation of A = 2B - X form
 // In this case, it would be LHS = A, rhs = [(2, B), (-1, X)], and C = (0, 0)
-#[derive(Clone, Debug, Hash, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 struct Equation {
-    lhs: String,
-    rhs: Vec<(String, isize)>,
-    c: (isize, isize),
+    coefficients: FxHashMap<String, f32>,
+    value: (f32, f32),
 }
 
 impl std::fmt::Display for Equation {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        if self.is_const() {
-            write!(f, "{} = <{},{}>", self.lhs, self.c.0, self.c.1)
-        } else if self.c.0 == 0 && self.c.1 == 0 {
-            write!(
-                f,
-                "{} = {}",
-                self.lhs,
-                self.rhs
-                    .iter()
-                    .map(|(k, v)| if *v == 1 {
-                        k.clone()
-                    } else {
-                        format!("{v} {k}")
-                    })
-                    .join(" + ")
-            )
-        } else {
-            write!(
-                f,
-                "{} = {} + <{},{}>",
-                self.lhs,
-                self.rhs
-                    .iter()
-                    .map(|(k, v)| if *v == 1 {
-                        k.clone()
-                    } else {
-                        format!("{v} {k}")
-                    })
-                    .join(" + "),
-                self.c.0,
-                self.c.1
-            )
-        }
+        write!(
+            f,
+            "{} = <{},{}>",
+            self.coefficients
+                .iter()
+                .map(|(k, v)| if *v == 1f32 {
+                    k.clone()
+                } else {
+                    format!("{v} {k}")
+                })
+                .join(" + "),
+            self.value.0,
+            self.value.1,
+        )
     }
 }
 
 impl Equation {
-    fn is_const(&self) -> bool {
-        self.rhs.is_empty()
-    }
-
-    fn apply_eqn(&self, other: &Equation) -> Equation {
-        if !self.rhs.iter().any(|(k, _)| *k == other.lhs) {
-            return self.clone();
-        }
-
-        let mut coefficients: FxHashMap<String, isize> = FxHashMap::default();
-        let mut new_c = self.c;
-
-        for (rhs_k, rhs_v) in self.rhs.iter() {
-            if rhs_k == &other.lhs {
-                new_c.0 += rhs_v * other.c.0;
-                new_c.1 += rhs_v * other.c.1;
-
-                for (other_k, other_v) in other.rhs.iter() {
-                    *coefficients.entry(other_k.clone()).or_default() += rhs_v * other_v;
-                }
-            } else {
-                *coefficients.entry(rhs_k.clone()).or_default() += rhs_v;
-            }
-        }
-
-        let new_rhs = coefficients
-            .into_iter()
-            .filter(|(_, coefficient)| *coefficient != 0)
-            .sorted_by(|(name_a, _), (name_b, _)| name_a.cmp(name_b))
-            .collect();
-
-        Equation {
-            lhs: self.lhs.clone(),
-            rhs: new_rhs,
-            c: new_c,
+    fn get_constant(&self) -> Option<(String, (f32, f32))> {
+        if self.coefficients.len() == 1 {
+            let key = self.coefficients.keys().collect_vec()[0];
+            Some((
+                key.clone(),
+                (
+                    self.value.0 / self.coefficients[key],
+                    self.value.1 / self.coefficients[key],
+                ),
+            ))
+        } else {
+            None
         }
     }
 
-    fn apply_const(&self, k: &String, v: (isize, isize)) -> Equation {
-        let mut new_rhs = Vec::new();
-        let mut new_c = self.c;
+    fn apply_const(&self, k: &String, v: (f32, f32)) -> Equation {
+        let mut coefficients = self.coefficients.clone();
+        let mut value = self.value;
 
-        for (rhs_k, rhs_c) in self.rhs.iter() {
-            if rhs_k == k {
-                new_c.0 += rhs_c * v.0;
-                new_c.1 += rhs_c * v.1;
-            } else {
-                new_rhs.push((rhs_k.clone(), *rhs_c))
-            }
+        if let Some(coefficient) = coefficients.get(k) {
+            value.0 -= coefficient * v.0;
+            value.1 -= coefficient * v.1;
+            coefficients.remove(k);
         }
 
         Equation {
-            lhs: self.lhs.clone(),
-            rhs: new_rhs,
-            c: new_c,
+            coefficients,
+            value,
         }
     }
 }
 
-#[allow(unused)]
-// #[aoc::register]
-fn part2_equation(input: &str) -> impl Into<String> {
-    let rules: FxHashSet<Rule> = input.lines().map(Rule::from).collect();
-    let target = String::from("X");
-
-    let mut equations: FxHashSet<Equation> = FxHashSet::default();
-    let mut constants: FxHashMap<String, (isize, isize)> = FxHashMap::default();
-
-    for rule in rules.iter() {
-        match rule {
+impl From<&Rule> for Equation {
+    fn from(value: &Rule) -> Self {
+        match value {
             Rule::At { target, x, y } => {
-                constants.insert(target.clone(), (*x, *y));
+                let mut coefficients = FxHashMap::default();
+                coefficients.insert(target.clone(), 1f32);
+
+                Equation {
+                    coefficients,
+                    value: (*x as f32, *y as f32),
+                }
             }
             Rule::Between {
                 target,
                 other1,
                 other2,
             } => {
-                // If we have A--B--C
-                // Generate A = 2B - C and C = 2B - A
-                equations.insert(Equation {
-                    lhs: other1.clone(),
-                    rhs: vec![(target.clone(), 2), (other2.clone(), -1)]
-                        .into_iter()
-                        .sorted()
-                        .collect(),
-                    c: (0, 0),
-                });
+                let mut coefficients = FxHashMap::default();
+                coefficients.insert(target.clone(), -2f32);
+                coefficients.insert(other1.clone(), 1f32);
+                coefficients.insert(other2.clone(), 1f32);
 
-                equations.insert(Equation {
-                    lhs: other2.clone(),
-                    rhs: vec![(target.clone(), 2), (other1.clone(), -1)]
-                        .into_iter()
-                        .sorted()
-                        .collect(),
-                    c: (0, 0),
-                });
+                Equation {
+                    coefficients,
+                    value: (0f32, 0f32),
+                }
             }
             Rule::From {
                 target,
@@ -733,123 +229,127 @@ fn part2_equation(input: &str) -> impl Into<String> {
                 dy,
                 other,
             } => {
-                equations.insert(Equation {
-                    lhs: target.clone(),
-                    rhs: vec![(other.clone(), 1)],
-                    c: (*dx, *dy),
-                });
+                let mut coefficients = FxHashMap::default();
+                coefficients.insert(target.clone(), 1f32);
+                coefficients.insert(other.clone(), -1f32);
 
-                equations.insert(Equation {
-                    lhs: other.clone(),
-                    rhs: vec![(target.clone(), 1)],
-                    c: (-*dx, -*dy),
-                });
+                Equation {
+                    coefficients,
+                    value: (*dx as f32, *dy as f32),
+                }
             }
         }
     }
+}
+
+#[aoc::register]
+fn part2_equation(input: &str) -> impl Into<String> {
+    let rules: FxHashSet<Rule> = input.lines().map(Rule::from).collect();
+    let target = String::from("X");
+
+    let mut equations: Vec<Equation> = rules.iter().map(Equation::from).collect_vec();
+    let mut constants: FxHashMap<String, (f32, f32)> = FxHashMap::default();
+
+    for eqn in equations.iter() {
+        log::debug!("{eqn}, {:?}", eqn.get_constant());
+    }
 
     loop {
-        let starting_equations = equations.clone();
-        let starting_constants = constants.clone();
+        let initial_equations = equations.clone();
+        let initial_constants = constants.clone();
 
-        println!(
-            "iterating, {} equations, {} constants",
+        log::debug!(
+            "iterating! {} equations, {} constants",
             equations.len(),
             constants.len()
         );
 
-        // Start by collecting all current constants
+        // Calculate any constants
+        for eqn in equations.iter() {
+            // Apply all known constants to the equation
+            let eqn = constants
+                .iter()
+                .fold(eqn.clone(), |eqn, (key, val)| eqn.apply_const(key, *val));
 
-        // Try applying every equation to every other equation
-        // This is *so* inefficient :smile:
-        let mut new_equations = equations.clone();
-        for eqn1 in equations.iter() {
-            for eqn2 in equations.iter() {
-                if eqn1.rhs.iter().find(|(k, _)| *k == eqn2.lhs).is_some() {
-                    new_equations.insert(eqn1.apply_eqn(eqn2));
-                }
+            // If a constant value is remaining, store it
+            if let Some((k, v)) = eqn.get_constant() {
+                constants.insert(k.clone(), v);
             }
         }
-        equations.extend(new_equations);
 
-        // Apply all constants to all equations
+        // Remove any equations that have only constants remaining
+        // (We stored them as constants above)
+        equations.retain(|eqn| {
+            eqn.coefficients
+                .iter()
+                .any(|(k, _)| !constants.contains_key(k))
+        });
+
+        // Update equations with constants
+        // TODO: Should I do this?
         equations = equations
-            .iter()
-            .cloned()
+            .into_iter()
             .map(|eqn| {
                 constants
                     .iter()
-                    .fold(eqn, |eqn, (ck, cv)| eqn.apply_const(ck, *cv))
+                    .fold(eqn, |eqn, (key, val)| eqn.apply_const(key, *val))
             })
-            .collect();
+            .collect_vec();
 
-        // Update constants (and remove those from equations)
-        for eqn in equations.iter() {
-            if eqn.is_const() {
-                if let Some(&known) = constants.get(&eqn.lhs) {
-                    assert_eq!(known, eqn.c, "conflicting constants for {}", eqn.lhs);
-                } else {
-                    constants.insert(eqn.lhs.clone(), eqn.c);
+        // Find any sets of 2 equations with 2 unknowns
+        for eqn1 in equations.iter() {
+            if eqn1.coefficients.len() != 2 {
+                continue;
+            }
+            let keys = eqn1.coefficients.keys().sorted().collect_vec();
+
+            for eqn2 in equations.iter() {
+                if eqn1 == eqn2
+                    || eqn2.coefficients.len() != 2
+                    || !eqn2.coefficients.contains_key(keys[0])
+                    || !eqn2.coefficients.contains_key(keys[1])
+                {
+                    continue;
                 }
+
+                log::debug!("- solving 2 equations for: {keys:?}");
+
+                let a1 = eqn1.coefficients[keys[0]];
+                let b1 = eqn1.coefficients[keys[1]];
+                let v1 = eqn1.value;
+
+                let a2 = eqn2.coefficients[keys[0]];
+                let b2 = eqn2.coefficients[keys[1]];
+                let v2 = eqn2.value;
+
+                let d = b1 * a2 - a1 * b2;
+                if d == 0f32 {
+                    log::debug!("determinant is zero:\n{eqn1}\n{eqn2}");
+                    panic!();
+                }
+
+                let b = (a2 * v1.0 / d - a1 * v2.0 / d, a2 * v1.1 / d - a1 * v2.1 / d);
+                constants.insert(keys[1].clone(), b);
+
+                let a = ((v1.0 - b1 * b.0) / a1, (v1.1 - b1 * b.1) / a1);
+                constants.insert(keys[0].clone(), a);
+
+                log::debug!("2 equations, 2 unknowns: {eqn1} {eqn2}");
             }
         }
 
-        // If we ever have an equation where lhs is constant, rhs is only one variable, and c is divisible
-        // We can set a new constant
-        // l = a R + c
-        // a R = c - l
-        // R = (c - l) / a
-        for eqn in equations.iter() {
-            if let Some(l) = constants.get(&eqn.lhs)
-                && eqn.rhs.len() == 1
-                && (eqn.c.0 - l.0) % eqn.rhs[0].1 == 0
-                && (eqn.c.1 - l.1) % eqn.rhs[0].1 == 0
-            {
-                constants.insert(
-                    eqn.rhs[0].0.clone(),
-                    (
-                        (l.0 - eqn.c.0) / eqn.rhs[0].1,
-                        (l.1 - eqn.c.1) / eqn.rhs[0].1,
-                    ),
-                );
-            }
-        }
-
-        equations.retain(|eqn| !eqn.is_const());
-
-        // Also remove X = X
-        equations.retain(|eqn| {
-            !(eqn.c.0 == 0
-                && eqn.c.1 == 0
-                && eqn.rhs.len() == 1
-                && eqn.rhs[0].1 == 1
-                && eqn.rhs[0].0 == eqn.lhs)
-        });
-
-        // Remove any equation where lhs is constant
-        equations.retain(|eqn| !constants.contains_key(&eqn.lhs));
-
-        // DEBUG: remove any 'complicated' rhs?
-        equations.retain(|eqn| eqn.rhs.len() < 3);
-
-        // We have a valid solution
-        if let Some((x, y)) = constants.get(&target) {
-            return format!("{x},{y}");
-        }
-
-        // Equations are stable; whether or not we found an answer
-        if equations == starting_equations && constants == starting_constants {
+        if constants.contains_key(&target)
+            || initial_equations == equations && initial_constants == constants
+        {
             break;
         }
     }
 
-    println!("{}", equations.iter().join("\n"));
-    println!();
-    for (k, (vx, vy)) in constants {
-        println!("{k} = <{vx},{vy}>");
+    if let Some((x, y)) = constants.get(&target) {
+        format!("{x},{y}")
+    } else {
+        "no solution found".to_string()
     }
-
-    panic!("no solution found");
 }
 
 #[allow(clippy::needless_range_loop)]
@@ -1195,7 +695,7 @@ SHOVEL is between F and C
 F is at 9960,13817
 D is between E and B
 ",
-    [part1] => "10185,13797"
+    [part1_direct] => "10185,13797"
 );
 
 aoc::test!(
@@ -1210,11 +710,11 @@ F is at 9960,13817
 D is between E and B
 X is +0,-0 from SHOVEL
 ",
-    [part2_v4] => "10185,13797"
+    [part2_equation, part2_gaussian] => "10185,13797"
 );
 
 aoc::test!(
     file = "input/2026/day7.txt",
-    [part1] => "17845,13930",
-    [part2_v2] => "11957,19491"
+    [part1_direct] => "17845,13930",
+    [part2_equation, part2_gaussian] => "11957,19491"
 );
