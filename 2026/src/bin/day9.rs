@@ -378,6 +378,41 @@ impl TileGrid {
 
         true
     }
+
+    fn render_pixel(&self, x: usize, y: usize) -> (u8, u8, u8) {
+        let gx = x / 3;
+        let gy = y / 3;
+        let t = self.get(gx, gy);
+
+        // Obstructions and damaged tiles are not set yet
+        if t == Tile::Obstruction {
+            return (128, 128, 128);
+        }
+        if t == Tile::Damaged {
+            return (32, 32, 32);
+        }
+
+        // Any remaining centers of tiles are highlighted
+        if x % 3 == 1 && y % 3 == 1 {
+            return (255, 255, 255);
+        }
+
+        // The remaining tiles are set by if they 'have' a side
+        if x % 3 == 1 && y.is_multiple_of(3) && t.has_up() {
+            return (255, 255, 255);
+        }
+        if x % 3 == 1 && y % 3 == 2 && t.has_down() {
+            return (255, 255, 255);
+        }
+        if x.is_multiple_of(3) && y % 3 == 1 && t.has_left() {
+            return (255, 255, 255);
+        }
+        if x % 3 == 2 && y % 3 == 1 && t.has_right() {
+            return (255, 255, 255);
+        }
+
+        (0, 0, 0)
+    }
 }
 
 #[cfg(test)]
@@ -727,7 +762,7 @@ fn part2_subregion(input: &str) -> impl Into<String> {
         }
 
         if grid.is_solved() {
-            println!("found solution:\n{grid}");
+            log::debug!("found solution:\n{grid}");
             return grid.print_time().to_string();
         }
 
@@ -748,6 +783,197 @@ fn part2_subregion(input: &str) -> impl Into<String> {
     }
 
     panic!("no solution found");
+}
+
+#[aoc::register_render]
+fn part2_subregion_render(input: &str) {
+    let mut grid = TileGrid::from(input);
+    let render_width = 3 * (grid.width + 1) + 1;
+    let render_height = 3 * (grid.height + 1) + 1;
+
+    aoc::render_image!(initial, render_width, render_height, |x, y| grid
+        .render_pixel(x, y));
+    aoc::render_frame!(render_width, render_height, |x, y| grid.render_pixel(x, y));
+
+    loop {
+        log::debug!("iterating, grid:\n{grid}");
+        aoc::render_frame!(render_width, render_height, |x, y| grid.render_pixel(x, y));
+
+        let mut modified = false;
+
+        for x in 1..=grid.width {
+            for y in 1..=grid.height {
+                if grid.get(x, y) != Tile::Damaged {
+                    continue;
+                }
+
+                let right = grid.get(x + 1, y);
+                let down = grid.get(x, y + 1);
+                let left = grid.get(x - 1, y);
+                let up = grid.get(x, y - 1);
+
+                // We will get a tile back if exactly *2* neighbors are either damaged or valid
+                // This one is primarily to handle literal 'corner' cases
+                if let Some(tile) = Tile::from_sides(
+                    right == Tile::Damaged || right.has_left(),
+                    down == Tile::Damaged || down.has_up(),
+                    left == Tile::Damaged || left.has_right(),
+                    up == Tile::Damaged || up.has_down(),
+                ) {
+                    grid.set(x, y, tile);
+                    modified = true;
+                }
+
+                // Now, check if we have ones with exactly two actual traces
+                // If this is true, since there are no Ts we know that this trace is set
+                if let Some(tile) = Tile::from_sides(
+                    right.has_left(),
+                    down.has_up(),
+                    left.has_right(),
+                    up.has_down(),
+                ) {
+                    grid.set(x, y, tile);
+                    modified = true;
+                }
+            }
+        }
+
+        if !modified {
+            break;
+        }
+    }
+    aoc::render_image!(step1, render_width, render_height, |x, y| grid
+        .render_pixel(x, y));
+
+    let mut visited = fxhash::FxHashSet::default();
+    let mut regions = Vec::new();
+
+    for x in 0..=grid.width {
+        for y in 0..=grid.height {
+            if visited.contains(&(x, y)) || grid.get(x, y) != Tile::Damaged {
+                continue;
+            }
+
+            let mut new_region = fxhash::FxHashSet::default();
+            let mut queue = vec![(x, y)];
+
+            while let Some((x, y)) = queue.pop() {
+                if new_region.contains(&(x, y)) {
+                    continue;
+                }
+
+                new_region.insert((x, y));
+                visited.insert((x, y));
+
+                if grid.get(x - 1, y) == Tile::Damaged {
+                    queue.push((x - 1, y))
+                };
+                if grid.get(x + 1, y) == Tile::Damaged {
+                    queue.push((x + 1, y))
+                };
+                if grid.get(x, y - 1) == Tile::Damaged {
+                    queue.push((x, y - 1))
+                };
+                if grid.get(x, y + 1) == Tile::Damaged {
+                    queue.push((x, y + 1))
+                };
+            }
+
+            regions.push(new_region);
+        }
+    }
+
+    log::debug!("{} regions found", regions.len());
+    let mut subregion_solutions = Vec::new();
+
+    aoc::render_image!(region0, render_width, render_height, |x, y| {
+        if regions[0].contains(&(x / 3, y / 3)) {
+            (0, 128, 0)
+        } else {
+            grid.render_pixel(x, y)
+        }
+    });
+
+    for region in regions.iter() {
+        let solutions = grid.subregion_solutions(region).collect_vec();
+
+        aoc::render_frame!(render_width, render_height, |x, y| {
+            if region.contains(&(x / 3, y / 3)) {
+                if solutions.len() == 1 {
+                    (0, 128, 0)
+                } else {
+                    (128, 0, 0)
+                }
+            } else {
+                grid.render_pixel(x, y)
+            }
+        });
+
+        log::debug!(
+            "- {} tiles with {} solution(s)",
+            region.len(),
+            solutions.len()
+        );
+
+        if solutions.is_empty() {
+            panic!("a subregion was found with no solutions: {region:?}");
+        }
+
+        subregion_solutions.push(solutions);
+    }
+    subregion_solutions.sort_by_key(|s1| s1.len());
+
+    // Apply all of the subregion solutions that have exactly 1 solution and remove them from this list
+    for solutions in subregion_solutions.iter() {
+        if solutions.len() == 1 {
+            grid = grid.clone_apply_subregion_solution(&solutions[0]);
+            aoc::render_frame!(render_width, render_height, |x, y| grid.render_pixel(x, y));
+        }
+    }
+    subregion_solutions.retain(|s| s.len() > 1);
+    log::debug!(
+        "{} regions remaining with {} combinations",
+        subregion_solutions.len(),
+        subregion_solutions
+            .iter()
+            .map(|s| s.len())
+            .product::<usize>()
+    );
+    aoc::render_image!(step2, render_width, render_height, |x, y| grid
+        .render_pixel(x, y));
+
+    let mut queue = vec![(0, grid.clone())];
+    let mut iteration = 0;
+    while let Some((subregion_index, grid)) = queue.pop() {
+        iteration += 1;
+        log::debug!(
+            "iteration: {iteration}, subregion: {subregion_index}, queue size: {}",
+            queue.len()
+        );
+        aoc::render_frame!(render_width, render_height, |x, y| grid.render_pixel(x, y));
+
+        if grid.is_solved() {
+            log::debug!("found solution:\n{grid}");
+            aoc::render_image!(solution, render_width, render_height, |x, y| grid
+                .render_pixel(x, y));
+            break;
+        }
+
+        if !grid.is_complete() && grid.has_loop() {
+            continue;
+        }
+
+        if subregion_index >= subregion_solutions.len() {
+            continue;
+        }
+
+        for solution in subregion_solutions[subregion_index].iter() {
+            queue.push((
+                subregion_index + 1,
+                grid.clone_apply_subregion_solution(solution),
+            ));
+        }
+    }
 }
 
 aoc::test!(
